@@ -1,19 +1,39 @@
 {% extends 'layout.html' %}
 
+{% block title %}{{ title }} - HRMS{% endblock %}
+{% block page_title %}{{ title }}{% endblock %}
+
 {% block content %}
-<div class="panel panel-default">
-    <div class="panel-heading">{{ title }}</div>
-    <div class="panel-body">
-        <form method="post" novalidate>
+<div class="card" style="max-width: 700px; margin: 0 auto;">
+    <div class="card-header">
+        <h3>
+            <span class="glyphicon glyphicon-edit"></span>
+            {{ title }}
+        </h3>
+    </div>
+    <div class="card-body">
+        <form method="post" novalidate class="form-modern" enctype="multipart/form-data">
             {% csrf_token %}
             {% for field in form %}
             <div class="form-group">
                 <label>{{ field.label }}</label>
                 {{ field }}
-                <span style="color: red;">{{ field.errors.0 }}</span>
+                {% if field.errors %}
+                <div style="color: #FA5252; font-size: 13px; margin-top: 5px;">
+                    <span class="glyphicon glyphicon-exclamation-sign"></span>
+                    {{ field.errors.0 }}
+                </div>
+                {% endif %}
             </div>
             {% endfor %}
-            <button type="submit" class="btn btn-primary">提交</button>
+            <div style="display: flex; gap: 10px; margin-top: 25px;">
+                <button type="submit" class="btn-modern btn-modern-primary">
+                    <span class="glyphicon glyphicon-ok"></span> 提交
+                </button>
+                <a href="javascript:history.back()" class="btn-modern btn-modern-default">
+                    <span class="glyphicon glyphicon-arrow-left"></span> 返回
+                </a>
+            </div>
         </form>
     </div>
 </div>

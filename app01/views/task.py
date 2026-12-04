@@ -14,10 +14,11 @@ from app01.forms import TaskModelForm
 # ============================================================
 def task_list(request):
     """任务列表页"""
-    queryset = models.Task.objects.all()
+    # select_related 优化：一次性查出owner及其depart，避免N+1查询
+    queryset = models.Task.objects.select_related('owner__depart').all()
     context = {
         "queryset": queryset,
-        "owner_list": models.UserInfo.objects.all(),
+        "owner_list": models.UserInfo.objects.select_related('depart').all(),
     }
     return render(request, "task_list.html", context)
 

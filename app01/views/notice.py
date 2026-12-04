@@ -14,7 +14,8 @@ from app01.utils.pagination import Pagination
 def notice_list(request):
     """公告列表：置顶优先，支持搜索"""
     search_title = request.GET.get("title", "")
-    queryset = models.Notice.objects.all()
+    # select_related 优化：一次性查出关联的publisher，避免N+1查询
+    queryset = models.Notice.objects.select_related('publisher').all()
     if search_title:
         queryset = queryset.filter(title__icontains=search_title)
     # 置顶的排前面

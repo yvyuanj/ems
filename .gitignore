@@ -1,0 +1,21 @@
+# Python 字节码缓存
+__pycache__/
+*.py[cod]
+*.pyc
+
+# 日志与运行时输出
+logs/
+*.log
+
+# 上传的媒体文件（头像等，不纳入版本库）
+media/
+
+# IDE / 系统文件
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# 环境变量与本地密钥
+.env
+.env.local

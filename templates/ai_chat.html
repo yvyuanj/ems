@@ -1,0 +1,124 @@
+{% extends 'layout.html' %}
+
+{% block title %}AI 智能助手 - HRMS{% endblock %}
+{% block page_title %}AI 智能助手{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header">
+        <h3>
+            <span class="glyphicon glyphicon-question-sign"></span>
+            AI 智能对话助手
+        </h3>
+    </div>
+    <div class="card-body">
+        <!-- 聊天消息展示区：固定高度，内容超出后纵向滚动 -->
+        <div id="chatBox" style="height: 420px; overflow-y: auto; border: 1px solid #E9ECEF; border-radius: 8px; padding: 15px; background: #F8F9FA;">
+            <!-- 欢迎语：页面打开时先显示一条 AI 开场白 -->
+            <div class="chat-row" style="margin-bottom: 12px;">
+                <div class="chat-bubble ai-bubble">你好，我是本系统的 AI 助手，当前为离线演示模式。你可以问我考勤、薪资、部门、员工、公告等相关问题。</div>
+            </div>
+        </div>
+
+        <!-- 输入区：文本框 + 发送按钮 -->
+        <div style="margin-top: 15px; display: flex; gap: 10px;">
+            {% csrf_token %}
+            <textarea id="chatInput" class="form-control" rows="2" placeholder="请输入你的问题，回车发送..."></textarea>
+            <button type="button" id="sendBtn" class="btn-modern btn-modern-primary" style="flex-shrink: 0;">
+                <span class="glyphicon glyphicon-send"></span> 发送
+            </button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block js %}
+<script>
+    // ---- 把一条消息追加到聊天区 ----
+    // role: 'user' 用户（右侧蓝色气泡） / 'ai' 助手（左侧灰色气泡）
+    function appendMessage(role, text) {
+        var $row = $('<div class="chat-row" style="margin-bottom: 12px;"></div>');
+        var $bubble = $('<div class="chat-bubble"></div>').text(text);
+
+        if (role === 'user') {
+            // 用户消息：靠右、蓝色背景、白字
+            $row.css('text-align', 'right');
+            $bubble.addClass('user-bubble');
+        } else {
+            // AI 回复：靠左、浅灰背景
+            $bubble.addClass('ai-bubble');
+        }
+        $row.append($bubble);
+        $('#chatBox').append($row);
+
+        // 消息区自动滚动到最新一条
+        $('#chatBox').scrollTop($('#chatBox')[0].scrollHeight);
+    }
+
+    // ---- 发送消息：读取输入 → AJAX 提交 → 渲染回复 ----
+    function sendMessage() {
+    var message = $('#chatInput').val().trim();
+    if (!message) {
+        return;  // 空消息不发送
+    }
+
+    // 先把用户消息上屏，清空输入框
+    appendMessage('user', message);
+    $('#chatInput').val('');
+
+    // AJAX 调用后端对话接口
+    $.ajax({
+        url: "/ai/chat/",
+        type: "POST",
+        data: {
+            message: message,
+            csrfmiddlewaretoken: $("input[name=csrfmiddlewaretoken]").val()
+        },
+        dataType: "JSON",
+        success: function (res) {
+            if (res.status) {
+                appendMessage('ai', res.reply);
+            } else {
+                appendMessage('ai', '出错了：' + res.error);
+            }
+        },
+        error: function () {
+            appendMessage('ai', '网络异常，请稍后再试');
+        }
+    });
+}
+
+    // 点击发送按钮
+    $('#sendBtn').click(function () {
+        sendMessage();
+    });
+
+    // 在输入框里按回车键发送（Shift+回车 换行）
+    $('#chatInput').keydown(function (e) {
+        if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();   // 阻止回车默认换行
+            sendMessage();
+        }
+    });
+</script>
+
+<!-- 聊天气泡样式 -->
+<style>
+    .chat-bubble {
+    display: inline-block;
+    max-width: 70%;
+    padding: 10px 14px;
+    border-radius: 10px;
+    font-size: 14px;
+    line-height: 1.6;
+    }
+    .ai-bubble {
+    background: #F1F3F5;
+    color: #212529;
+    }
+    .user-bubble {
+    background: linear-gradient(135deg, #339AF0, #1971C2);
+    color: #fff;
+    }
+</style>
+{% endblock %}

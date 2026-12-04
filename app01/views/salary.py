@@ -5,6 +5,7 @@ from django.shortcuts import render, redirect
 from app01 import models
 from app01.forms import SalaryModelForm
 from app01.utils.pagination import Pagination
+from django.db.models import Sum
 
 
 # ============================================================
@@ -17,14 +18,36 @@ def salary_list(request):
     search_month = request.GET.get("month", "")
     search_employee = request.GET.get("employee", "")
 
-    queryset = models.Salary.objects.all()
+    # select_related 优化：一次性查出employee及其depart，避免N+1查询
+    queryset = models.Salary.objects.select_related('employee__depart').all().order_by('-month', 'employee__name')
+
+    # 部门管理员：只能看本部门员工的薪资
+    if hasattr(request, 'is_dept_admin') and request.is_dept_admin:
+        if request.admin_object.depart:
+            queryset = queryset.filter(employee__depart=request.admin_object.depart)
+
+    # 普通员工：只能看自己的薪资
+    if hasattr(request, 'is_employee') and request.is_employee:
+        if request.admin_object.employee:
+            queryset = queryset.filter(employee_id=request.admin_object.employee.id)
+        else:
+            queryset = queryset.none()
+
     if search_month:
         queryset = queryset.filter(month=search_month)
     if search_employee:
-        queryset = queryset.filter(employee_id=search_employee)
+        # 普通员工不能筛选别人
+        if not hasattr(request, 'is_employee') or not request.is_employee:
+            queryset = queryset.filter(employee_id=search_employee)
 
-    # 统计选定月份薪资总额
-    total_sum = queryset.aggregate(total=__import__('django').db.models.Sum('total'))['total'] or 0
+    # 统计薪资总额
+    total_sum = queryset.aggregate(total=Sum('total'))['total'] or 0
+
+    # 员工筛选下拉框：部门管理员只显示本部门员工
+    employee_list = models.UserInfo.objects.select_related('depart').all()
+    if hasattr(request, 'is_dept_admin') and request.is_dept_admin:
+        if request.admin_object.depart:
+            employee_list = employee_list.filter(depart=request.admin_object.depart)
 
     page_object = Pagination(request, queryset)
     context = {
@@ -33,7 +56,7 @@ def salary_list(request):
         "total_sum": total_sum,
         "search_month": search_month,
         "search_employee": search_employee,
-        "employee_list": models.UserInfo.objects.all(),
+        "employee_list": employee_list,
     }
     return render(request, "salary_list.html", context)
 
@@ -44,13 +67,18 @@ def salary_list(request):
 # ============================================================
 def salary_add(request):
     """新建薪资：自动计算实发=基本+奖金-扣款"""
+    # 普通员工不能录入薪资
+    if hasattr(request, 'is_employee') and request.is_employee:
+        return redirect("/salary/list/")
+
     if request.method == "GET":
         form = SalaryModelForm()
         return render(request, "change.html", {"form": form, "title": "新建薪资"})
 
     form = SalaryModelForm(data=request.POST)
     if form.is_valid():
-        # 自动计算实发工资
+        # ---- 自动计算实发工资：实发 = 基本工资 + 奖金 - 扣款 ----
+        # 设计意图：total 不在表单里出现（页面上不让用户手填），由后端算好后一并保存
         data = form.cleaned_data
         data["total"] = data["base"] + data["bonus"] - data["deduction"]
         form.save()
